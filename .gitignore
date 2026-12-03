@@ -28,4 +28,6 @@ frontend/data/sgc/temp/
 # Permitir que el resto de la carpeta data (como politicas_canon) sí se suba a Git
 !frontend/data/sgc/politicas_canon/
 backup/
-frontend/data/sgc/
+
+# Excluir grabaciones .mp4 que exceden el límite de 100 MB de GitHub
+*.mp4
