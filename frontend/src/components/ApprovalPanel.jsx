@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Icons } from '../utils/icons';
 import HistorialModal from './HistorialModal';
 import ConfirmModal from './ConfirmModal';
@@ -46,7 +46,9 @@ export default function ApprovalPanel({
   };
 
   const handleVerArchivo = (documentoId) => {
-    const urlVisualizar = `/api/sgc/documentos/${documentoId}/visualizar?rol=calidad`;
+    const base = (apiUrl || '/api/sgc').replace(/\/+$/, '');
+    const prefix = base.endsWith('/api/sgc') ? base : `${base}/api/sgc`;
+    const urlVisualizar = `${prefix}/documentos/${documentoId}/visualizar?rol=calidad`;
     window.open(urlVisualizar, '_blank', 'noopener,noreferrer');
   };
 

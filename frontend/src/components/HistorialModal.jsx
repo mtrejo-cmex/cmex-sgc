@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { Icons } from '../utils/icons';
+import { useState, useEffect } from 'react';
 
 export default function HistorialModal({ documentoId, onClose }) {
   const [historial, setHistorial] = useState([]); // Inicializado como array vacío
@@ -9,7 +8,7 @@ export default function HistorialModal({ documentoId, onClose }) {
     const fetchHistorial = async () => {
       try {
         const response = await fetch(
-          `http://localhost:8000/api/documentos/${documentoId}/historial`
+          `/api/sgc/documentos/${documentoId}/historial`
         );
 
         if (!response.ok) throw new Error('Error en la respuesta del servidor');

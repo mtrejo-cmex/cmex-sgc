@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 const UploadVersionModal = ({
   isOpen,
@@ -22,7 +22,7 @@ const UploadVersionModal = ({
 
     try {
       const response = await fetch(
-        `http://localhost:8000/api/documentos/${documentoId}/nueva-version`,
+        `/api/sgc/documentos/${documentoId}/nueva-version`,
         {
           method: 'POST',
           body: formData,

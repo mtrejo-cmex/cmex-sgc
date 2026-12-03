@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Upload, X, Loader2 } from 'lucide-react';
 
 export default function UploadDocModal({
@@ -32,23 +32,34 @@ export default function UploadDocModal({
 
   // Cargar dinámicamente los Tipos de Documento desde tu base de datos
   useEffect(() => {
-    if (isOpen) {
-      const cargarTiposCat = async () => {
-        setCargandoTipos(true);
-        try {
-          const response = await fetch(`${apiUrl}/api/tipos`);
-          if (response.ok) {
-            const data = await response.json();
-            setTiposDocumento(data.filter((t) => t.activo !== false));
-          }
-        } catch (error) {
+    if (!isOpen) return;
+
+    const controller = new AbortController();
+    const base = (apiUrl || '/api/sgc').replace(/\/+$/, '');
+    const prefix = base.endsWith('/api/sgc') ? base : `${base}/api/sgc`;
+
+    const cargarTiposCat = async () => {
+      setCargandoTipos(true);
+      try {
+        const response = await fetch(`${prefix}/tipos`, {
+          signal: controller.signal,
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setTiposDocumento(data.filter((t) => t.activo !== false));
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') {
           console.error('Error al cargar catálogo de tipos:', error);
-        } finally {
+        }
+      } finally {
+        if (!controller.signal.aborted) {
           setCargandoTipos(false);
         }
-      };
-      cargarTiposCat();
-    }
+      }
+    };
+    cargarTiposCat();
+    return () => controller.abort();
   }, [isOpen, apiUrl]);
 
   if (!isOpen) return null;
@@ -71,7 +82,9 @@ export default function UploadDocModal({
     formData.append('estado', estado);
 
     try {
-      const response = await fetch(`${apiUrl}/api/sgc/documentos/cargar`, {
+      const base = (apiUrl || '/api/sgc').replace(/\/+$/, '');
+      const prefix = base.endsWith('/api/sgc') ? base : `${base}/api/sgc`;
+      const response = await fetch(`${prefix}/documentos/cargar`, {
         method: 'POST',
         body: formData,
       });

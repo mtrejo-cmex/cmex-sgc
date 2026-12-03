@@ -1,5 +1,5 @@
 // src/components/CatalogoMaestro.jsx
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import DocumentTable from './DocumentTable';
 
 const MACROPROCESOS_DEF = [
@@ -14,8 +14,9 @@ const MACROPROCESOS_DEF = [
       { codigo: 'SG', nombre: 'Gestión del Sistema de Gestión de Calidad' },
       { codigo: 'DE', nombre: 'Dirección Estratégica' },
       { codigo: 'RH', nombre: 'Gestión del Capital Humano' },
-      { codigo: 'TI', nombre: 'Tecnologías de la Información' },
-      { codigo: 'FIN', nombre: 'Finanzas y Administración' },
+      { codigo: 'LE', nombre: 'Gestión Jurídica y Cumplimiento' },
+      { codigo: 'TI', nombre: 'Gestión de Tecnologías de Información' },
+      { codigo: 'FN', nombre: 'Gestión Financiera' },
     ],
   },
   {
@@ -26,9 +27,11 @@ const MACROPROCESOS_DEF = [
     colorBorder: 'border-l-emerald-600',
     badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     areasConocidas: [
-      { codigo: 'COM', nombre: 'Comercial B2B' },
-      { codigo: 'OPS', nombre: 'Operaciones y Logística B2B' },
-      { codigo: 'SOP', nombre: 'Soporte Técnico Especializado' },
+      { codigo: 'MK', nombre: 'Gestión de Mercadotecnia' },
+      { codigo: 'GC', nombre: 'Gestión Comercial' },
+      { codigo: 'BO', nombre: 'Gestión de Operaciones del Negocio' },
+      { codigo: 'SV', nombre: 'Gestión de Servicio' },
+      { codigo: 'LG', nombre: 'Gestión de Logística' },
     ],
   },
   {
@@ -39,9 +42,11 @@ const MACROPROCESOS_DEF = [
     colorBorder: 'border-l-purple-600',
     badgeBg: 'bg-purple-50 text-purple-700 border-purple-200',
     areasConocidas: [
-      { codigo: 'VTA', nombre: 'Ventas Retail y Canal Masivo' },
-      { codigo: 'MKT', nombre: 'Marketing y Publicidad' },
-      { codigo: 'SAC', nombre: 'Servicio de Atención al Consumidor' },
+      { codigo: 'MK', nombre: 'Gestión de Mercadotecnia' },
+      { codigo: 'GC', nombre: 'Gestión Comercial' },
+      { codigo: 'BO', nombre: 'Gestión de Operaciones del Negocio' },
+      { codigo: 'SV', nombre: 'Gestión de Servicio' },
+      { codigo: 'LG', nombre: 'Gestión de Logística' },
     ],
   },
 ];
@@ -54,15 +59,14 @@ export default function CatalogoMaestro({
   const [filtroProceso, setFiltroProceso] = useState('TODOS');
   const [filtroTipo, setFiltroTipo] = useState('TODOS');
 
-  // Estado para colapsar Macroprocesos (Nivel 1)
+  // Nivel 1: Macroprocesos iniciados CERRADOS (false)
   const [seccionesAbiertas, setSeccionesAbiertas] = useState({
-    CO: true,
-    BB: true,
-    MC: true,
+    CO: false,
+    BB: false,
+    MC: false,
   });
 
-  // Estado para colapsar Subcategorías/Áreas de forma independiente (Nivel 2)
-  // Clave compuesta: "MACRO-AREA" (ej: "CO-SG")
+  // Nivel 2: Subcategorías/Áreas iniciadas CERRADAS (false por defecto)
   const [areasAbiertas, setAreasAbiertas] = useState({});
 
   const toggleSeccion = (codigo) => {
@@ -76,21 +80,21 @@ export default function CatalogoMaestro({
     const key = `${macroCodigo}-${areaCodigo}`;
     setAreasAbiertas((prev) => ({
       ...prev,
-      [key]: prev[key] === undefined ? false : !prev[key], // Por defecto abierto (true), al hacer clic conmuta
+      [key]: !prev[key],
     }));
   };
 
   // 1. Filtrado general por tipo y macroproceso
   const documentosFiltrados = useMemo(() => {
     return documentos.filter((doc) => {
-      const codigoProc = doc.Codigo_Proceso || 'CO';
+      const codigoProc = (doc.codigo_proceso || 'CO').toUpperCase();
       const cumpleProceso =
         filtroProceso === 'TODOS' || codigoProc === filtroProceso;
 
       const tipoDoc = doc.tipo_documento || doc.tipo_nombre || '';
       const cumpleTipo =
         filtroTipo === 'TODOS' ||
-        tipoDoc === tipoDoc ||
+        tipoDoc === filtroTipo ||
         String(doc.tipo_id) === String(filtroTipo);
 
       return cumpleProceso && cumpleTipo;
@@ -100,7 +104,7 @@ export default function CatalogoMaestro({
   return (
     <div className="space-y-6">
       {/* CABECERA CON FILTROS */}
-      <div className="bg-white p-5 rounded-xl border border-neutral-200 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white p-5 rounded-xl border border-neutral-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="text-[10px] font-black uppercase tracking-widest text-[#CC0000] bg-red-50 px-2 py-0.5 rounded border border-red-100">
             Estructura SGC CMEX 2026
@@ -146,14 +150,14 @@ export default function CatalogoMaestro({
           return null;
         }
 
-        const estaAbierto = seccionesAbiertas[macro.codigo];
+        const estaAbierto = Boolean(seccionesAbiertas[macro.codigo]);
 
         // Mapear áreas conocidas e insertar sus documentos
         const areasConDocumentos = macro.areasConocidas.map((areaDef) => {
           const docsDelArea = documentosFiltrados.filter(
             (doc) =>
-              (doc.Codigo_Proceso || '').toUpperCase() === macro.codigo &&
-              (doc.Codigo_Area || '').toUpperCase() === areaDef.codigo
+              (doc.codigo_proceso || '').toUpperCase() === macro.codigo &&
+              (doc.codigo_area || '').toUpperCase() === areaDef.codigo
           );
           return {
             ...areaDef,
@@ -168,16 +172,16 @@ export default function CatalogoMaestro({
         const areasDinamicas = documentosFiltrados
           .filter(
             (doc) =>
-              (doc.Codigo_Proceso || '').toUpperCase() === macro.codigo &&
-              doc.Codigo_Area &&
-              !codigosConocidos.has(doc.Codigo_Area.toUpperCase())
+              (doc.codigo_proceso || '').toUpperCase() === macro.codigo &&
+              doc.codigo_area &&
+              !codigosConocidos.has(doc.codigo_area.toUpperCase())
           )
           .reduce((acc, doc) => {
-            const codigo = doc.Codigo_Area;
+            const codigo = doc.codigo_area;
             if (!acc[codigo]) {
               acc[codigo] = {
                 codigo,
-                nombre: doc.Nombre_Area || 'Área Operativa',
+                nombre: doc.nombre_area || 'Área Operativa',
                 documentos: [],
               };
             }
@@ -197,7 +201,7 @@ export default function CatalogoMaestro({
         return (
           <div
             key={macro.codigo}
-            className={`bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden border-l-4 ${macro.colorBorder}`}
+            className={`bg-white rounded-xl border border-neutral-200 shadow-sm overflow-hidden border-l-4 ${macro.colorBorder}`}
           >
             {/* CABECERA DEL MACROPROCESO */}
             <div
@@ -236,15 +240,14 @@ export default function CatalogoMaestro({
               <div className="p-4 space-y-4 bg-white">
                 {todasLasAreas.map((area) => {
                   const areaKey = `${macro.codigo}-${area.codigo}`;
-                  // Por defecto está abierto a menos que se haya marcado explícitamente como false
-                  const areaAbierta = areasAbiertas[areaKey] !== false;
+                  const areaAbierta = Boolean(areasAbiertas[areaKey]);
 
                   return (
                     <div
                       key={area.codigo}
                       className="border border-neutral-200 rounded-lg overflow-hidden bg-neutral-50/30"
                     >
-                      {/* Cabecera de la Subcategoría / Área (Clickeable para colapsar) */}
+                      {/* Cabecera de la Subcategoría / Área */}
                       <div
                         onClick={() => toggleArea(macro.codigo, area.codigo)}
                         className="px-4 py-2.5 bg-neutral-100/80 hover:bg-neutral-200/60 cursor-pointer border-b border-neutral-200 flex items-center justify-between transition-colors select-none"

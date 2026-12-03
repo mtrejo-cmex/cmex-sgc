@@ -1,15 +1,18 @@
-// vite.config.js
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  base: '/cmex-sgc/', // Asigna la subruta base para los assets estáticos
+
   server: {
+    host: true,
+    port: 5174,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8000', // Asegúrate de que sea el puerto de Uvicorn/FastAPI
+        target: 'http://127.0.0.1:8001', // Puerto local donde corre FastAPI del SGC
         changeOrigin: true,
-        secure: false,
       },
     },
   },

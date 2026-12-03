@@ -20,9 +20,12 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Excluir únicamente la carpeta master y sus archivos pesados
-web-development/gestion_calidad/frontend/data/sgc/master/
+# Excluir únicamente la carpeta master y respaldos temporales pesados
 frontend/data/sgc/master/
+frontend/data/sgc/politicas_canon_backup/
+frontend/data/sgc/temp/
 
 # Permitir que el resto de la carpeta data (como politicas_canon) sí se suba a Git
-!web-development/gestion_calidad/frontend/data/sgc/politicas_canon/
+!frontend/data/sgc/politicas_canon/
+backup/
+frontend/data/sgc/

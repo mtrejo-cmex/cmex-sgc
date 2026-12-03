@@ -1,26 +1,38 @@
-import React, { useEffect, useState, useRef } from 'react';
+// src/components/VisorProtegido.jsx
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { sgcApi } from '../services/sgcApi';
 
 export default function VisorProtegido({
   isOpen,
   onClose,
   documentoId,
-  userRole,
-  apiUrl,
+  userRole = 'estandar',
+  authToken,
 }) {
-  const [blobUrl, setBlobUrl] = useState(null);
-  const [errorVisor, setErrorVisor] = useState(null);
-  const [cargando, setCargando] = useState(false);
-  const contenedorScrollRef = useRef(null);
+  const [viewerState, setViewerState] = useState({
+    docId: null,
+    blobUrl: null,
+    externalUrl: null,
+    contentType: '',
+    error: null,
+  });
 
-  // 1. Bloqueo de atajos en la ventana principal (por si el foco está fuera del PDF)
+  const esCalidad = userRole === 'calidad';
+
   useEffect(() => {
-    if (!isOpen || userRole === 'calidad') return;
+    if (!isOpen) return;
 
-    const manejarAtajosTeclado = (e) => {
+    const manejarTeclado = (e) => {
+      if (e.key === 'Escape') {
+        onClose?.();
+        return;
+      }
+
       if (
+        !esCalidad &&
         (e.ctrlKey || e.metaKey) &&
-        (e.key === 'p' || e.key === 'P' || e.key === 's' || e.key === 'S')
+        ['p', 's'].includes(e.key.toLowerCase())
       ) {
         e.preventDefault();
         alert(
@@ -29,84 +41,110 @@ export default function VisorProtegido({
       }
     };
 
-    window.addEventListener('keydown', manejarAtajosTeclado);
-    return () => window.removeEventListener('keydown', manejarAtajosTeclado);
-  }, [isOpen, userRole]);
+    window.addEventListener('keydown', manejarTeclado);
+    return () => window.removeEventListener('keydown', manejarTeclado);
+  }, [isOpen, esCalidad, onClose]);
 
-  // 2. Descarga y conversión a Blob seguro
   useEffect(() => {
-    let activo = true;
+    if (!isOpen || !documentoId) return;
+
+    const controller = new AbortController();
     let urlLocalTemporal = null;
 
-    if (!isOpen || !documentoId) {
-      setBlobUrl(null);
-      setErrorVisor(null);
-      return;
-    }
-
     const descargarDocumentoSeguro = async () => {
-      setCargando(true);
-      setErrorVisor(null);
       try {
-        const urlPeticion = `${apiUrl}/api/sgc/documentos/${documentoId}/visualizar?rol=${userRole}`;
-        const response = await fetch(urlPeticion);
+        const resultado = await sgcApi.getDocumentoBlob(documentoId, {
+          signal: controller.signal,
+          token: authToken,
+        });
 
-        if (!response.ok) {
-          throw new Error(`Error del servidor: Código ${response.status}`);
-        }
+        const esExterno = resultado.esExterno ?? resultado.es_externo;
+        const externalUrl = resultado.externalUrl ?? resultado.url;
 
-        const archivoBlob = await response.blob();
-        if (activo) {
-          urlLocalTemporal = URL.createObjectURL(archivoBlob);
-          setBlobUrl(urlLocalTemporal);
+        if (!controller.signal.aborted) {
+          if (esExterno && externalUrl) {
+            setViewerState({
+              docId: documentoId,
+              blobUrl: null,
+              externalUrl,
+              contentType: resultado.contentType || '',
+              error: null,
+            });
+            return;
+          }
+
+          if (!(resultado.blob instanceof Blob)) {
+            throw new Error(
+              'El servidor no devolvió un archivo válido ni un enlace externo.'
+            );
+          }
+
+          urlLocalTemporal = URL.createObjectURL(resultado.blob);
+          setViewerState({
+            docId: documentoId,
+            blobUrl: urlLocalTemporal,
+            externalUrl: null,
+            contentType: resultado.contentType || '',
+            error: null,
+          });
         }
       } catch (err) {
-        if (activo) setErrorVisor(err.message);
-      } finally {
-        if (activo) setCargando(false);
+        if (err.name !== 'AbortError' && !controller.signal.aborted) {
+          setViewerState({
+            docId: documentoId,
+            blobUrl: null,
+            externalUrl: null,
+            contentType: '',
+            error: err.message,
+          });
+        }
       }
     };
 
     descargarDocumentoSeguro();
 
     return () => {
-      activo = false;
+      controller.abort();
       if (urlLocalTemporal) URL.revokeObjectURL(urlLocalTemporal);
     };
-  }, [isOpen, documentoId, userRole, apiUrl]);
-
-  // 3. RETRANSMISIÓN MANUAL DEL SCROLL:
-  // Al hacer scroll con la rueda sobre la capa invisible, calculamos el movimiento
-  // y desplazamos manualmente el contenedor interno para simular el scroll nativo.
-  const manejarScrollFantasma = (e) => {
-    if (contenedorScrollRef.current) {
-      contenedorScrollRef.current.scrollTop += e.deltaY;
-    }
-  };
+  }, [isOpen, documentoId, authToken]);
 
   if (!isOpen || !documentoId) return null;
 
+  const isResolvedForCurrentDoc = viewerState.docId === documentoId;
+  const cargando = !isResolvedForCurrentDoc;
+  const errorVisor = isResolvedForCurrentDoc ? viewerState.error : null;
+  const blobUrl = isResolvedForCurrentDoc ? viewerState.blobUrl : null;
+  const externalUrl = isResolvedForCurrentDoc ? viewerState.externalUrl : null;
+  const contentType = isResolvedForCurrentDoc ? viewerState.contentType : '';
+  const esImagen = contentType.startsWith('image/');
+  const esPdf = contentType.includes('pdf');
+
   const urlFinal = blobUrl
-    ? `${blobUrl}#toolbar=0&navpanes=0&scrollbar=0`
+    ? esPdf && !esCalidad
+      ? `${blobUrl}#toolbar=0&navpanes=0`
+      : blobUrl
     : null;
 
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-50 animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-[92vw] h-[90vh] flex flex-col overflow-hidden relative select-none">
-        {/* Encabezado Seguro */}
+        {/* Encabezado */}
         <div className="flex items-center justify-between bg-slate-900 text-white px-6 py-4">
           <div>
             <h3 className="text-sm font-bold tracking-wide text-slate-100">
               Visor de Consulta Segura SGC
             </h3>
             <p className="text-[11px] text-slate-400">
-              Modo lectura activo: Descarga, copia e impresión deshabilitadas
-              para tu rol
+              {esCalidad
+                ? 'Modo administrador de calidad activo'
+                : 'Modo lectura activo: Descarga e impresión restringidas'}
             </p>
           </div>
           <button
             onClick={onClose}
             className="p-1.5 bg-slate-800 hover:bg-red-600 rounded-lg text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title="Cerrar visor (Esc)"
           >
             <X className="w-4 h-4" />
           </button>
@@ -115,11 +153,11 @@ export default function VisorProtegido({
         {/* Zona del Contenido */}
         <div
           className="flex-1 bg-slate-100 relative overflow-hidden"
-          onContextMenu={(e) => e.preventDefault()} // Bloquea clic derecho perimetral
+          onContextMenu={esCalidad ? undefined : (e) => e.preventDefault()}
         >
           {cargando && (
             <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500 bg-slate-50">
-              Generando túnel seguro de lectura...
+              Cargando documento...
             </div>
           )}
 
@@ -130,46 +168,66 @@ export default function VisorProtegido({
             </div>
           )}
 
-          {urlFinal && !cargando && (
-            <div className="w-full h-full relative">
-              {/* Contenedor intermedio que sí tiene permitido el scroll de desbordamiento */}
-              <div
-                ref={contenedorScrollRef}
-                className="w-full h-full overflow-y-auto overflow-x-hidden"
+          {externalUrl && !cargando && !errorVisor && (
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-4 bg-white">
+              <p className="text-sm font-semibold text-slate-800">
+                Este documento está alojado en un repositorio externo (Google
+                Docs / Drive).
+              </p>
+              <p className="text-xs text-slate-500 max-w-md">
+                Por políticas de seguridad de Google, debe abrirse en una
+                pestaña nueva con tu sesión corporativa.
+              </p>
+              <a
+                href={externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-2.5 bg-[#CC0000] hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
               >
-                {/* Usamos un <embed> expandido de altura extendida para obligar al contenedor 
-                    a generar una barra de scroll controlable por React */}
-                <embed
-                  src={urlFinal}
-                  type="application/pdf"
-                  className="w-full h-[200vh] border-none"
-                />
-              </div>
-
-              {/* ================= ESCUDO INVISIBLE TOTAL Y ABSOLUTO ================= */}
-              {/* Esta capa cubre el 100% del PDF. El cursor JAMÁS toca el archivo, por ende:
-                  - El clic derecho saca el menú de nuestra app o no saca nada.
-                  - Ctrl + S no se activa porque el foco se queda en React.
-                  - Pasamos el evento 'onWheel' para que el scroll responda perfectamente.
-              */}
-              <div
-                className="absolute inset-0 bg-transparent z-30 cursor-default"
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                onWheel={manejarScrollFantasma}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-              />
-
-              {/* Escudos extras para esquinas críticas */}
-              <div className="absolute top-0 right-0 w-62.5 h-18.75 bg-transparent z-40" />
-              <div className="absolute bottom-4 right-4 w-47.5 h-16.25 bg-transparent z-40" />
+                Abrir Documento Externo
+              </a>
             </div>
           )}
+
+          {urlFinal &&
+            !externalUrl &&
+            !cargando &&
+            !errorVisor &&
+            (esImagen ? (
+              <div className="w-full h-full flex items-center justify-center p-4 overflow-auto">
+                <img
+                  src={urlFinal}
+                  alt="Vista previa de documento"
+                  className="max-w-full max-h-full object-contain rounded shadow"
+                />
+              </div>
+            ) : esPdf ? (
+              <iframe
+                src={urlFinal}
+                title="Visor de documento SGC"
+                className="w-full h-full border-0"
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-3">
+                <p className="text-sm font-semibold text-slate-700">
+                  Vista previa no disponible para este formato (
+                  {contentType || 'archivo'}).
+                </p>
+                {esCalidad ? (
+                  <a
+                    href={urlFinal}
+                    download
+                    className="px-4 py-2 bg-[#CC0000] hover:bg-red-700 text-white text-xs font-bold uppercase rounded-lg transition-colors"
+                  >
+                    Descargar Archivo
+                  </a>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    La descarga de este formato está restringida para tu rol.
+                  </p>
+                )}
+              </div>
+            ))}
         </div>
       </div>
     </div>

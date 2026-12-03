@@ -1,13 +1,12 @@
-import React from 'react';
-
 export default function DocumentDetailModal({ isOpen, onClose, doc }) {
   if (!isOpen || !doc) return null;
 
   // Lógica para obtener la ruta amigable
   // Extraemos lo que está después de "master/"
-  const friendlyPath = doc.url_almacenamiento.includes('master/')
-    ? doc.url_almacenamiento.split('master/')[1]
-    : doc.url_almacenamiento;
+  const ruta = doc.url_almacenamiento || '';
+  const friendlyPath = ruta.includes('master/')
+    ? ruta.split('master/')[1]
+    : ruta || 'N/A';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">

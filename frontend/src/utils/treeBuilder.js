@@ -4,8 +4,8 @@ export const buildFileTree = (documentos, basePath) => {
   documentos.forEach((doc) => {
     // Extraemos la ruta después de la categoría padre
     // Ejemplo: /home/.../03_OPERATIVO/Administracion de Inventarios/archivo.pdf
-    const parts =
-      doc.url_almacenamiento.split(`${basePath}/`)[1]?.split('/') || [];
+    const ruta = doc.url_almacenamiento || '';
+    const parts = ruta.split(`${basePath}/`)[1]?.split('/') || [];
 
     let current = tree;
     for (let i = 0; i < parts.length - 1; i++) {
